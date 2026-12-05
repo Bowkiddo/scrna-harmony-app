@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.venv-app/
+venv/
+ENV/
+
+# PyInstaller build output (app.spec itself IS committed — it is the
+# build recipe)
+build/
+dist/
+*.manifest
+
+# Data — the real datasets are far too big for git; the tiny
+# sample_data/ test set IS committed on purpose.
+*.h5ad
+*.h5
+data/
+matrices/
+*.mtx
+*.mtx.gz
+*.tsv.gz
+!sample_data/**
+
+# Streamlit
+.streamlit/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
