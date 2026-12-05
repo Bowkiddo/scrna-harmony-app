@@ -14,6 +14,13 @@
 
 name: Build Windows .exe
 
+# The release step creates a GitHub Release, which needs write access to
+# the repo contents. Without this, the token is read-only and the
+# "Attach to GitHub Release" step fails with "Resource not accessible
+# by integration" (seen on the first v0.1.0 run, Dec 5, 2026).
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main]
