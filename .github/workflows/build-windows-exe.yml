@@ -58,11 +58,25 @@ jobs:
       - name: Check the build environment
         # Fail fast with a clear error if the libraries are not importable
         # from this interpreter, instead of silently building a bundle
-        # without them.
+        # without them. One import per line, each printing its own OK, so
+        # the log names the exact package that fails - the combined
+        # one-line check in v0.1.4 failed without saying which import
+        # broke (Dec 8, 2026).
         run: |
           python --version
           python -c "import sys; print(sys.executable)"
-          python -c "import streamlit, scanpy, anndata, pandas, numpy, scipy, numba, plotly, matplotlib, harmonypy, igraph, leidenalg; print('all imports OK')"
+          python -c "import streamlit; print('streamlit OK')"
+          python -c "import scanpy; print('scanpy OK')"
+          python -c "import anndata; print('anndata OK')"
+          python -c "import pandas; print('pandas OK')"
+          python -c "import numpy; print('numpy OK')"
+          python -c "import scipy; print('scipy OK')"
+          python -c "import numba; print('numba OK')"
+          python -c "import plotly; print('plotly OK')"
+          python -c "import matplotlib; print('matplotlib OK')"
+          python -c "import harmonypy; print('harmonypy OK')"
+          python -c "import igraph; print('igraph OK')"
+          python -c "import leidenalg; print('leidenalg OK')"
 
       - name: Build the .exe (PyInstaller, onedir)
         run: python -m PyInstaller app.spec
