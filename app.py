@@ -1063,6 +1063,13 @@ harmony_vars = st.sidebar.multiselect(
          "which usually destroys the structure you want to read.",
 )
 
+skip_raw_umap = st.sidebar.checkbox(
+    "Skip the pre-Harmony UMAP (faster run)",
+    value=False,
+    help="Skips the uncorrected (raw PCA) neighbors + UMAP pass — saves about a "
+         "minute on ~52k cells. The Before/After tab will show only the Harmony UMAP.",
+)
+
 if st.sidebar.button("🚀 Merge & Run Harmony Integration", disabled=not all_uploaded):
     if not harmony_vars:
         st.error("Select at least one variable for Harmony to correct.")
@@ -1110,9 +1117,13 @@ if st.sidebar.button("🚀 Merge & Run Harmony Integration", disabled=not all_up
         sc.pp.scale(adata_hvg, max_value=10)
         sc.pp.pca(adata_hvg, svd_solver="arpack")
 
-        sc.pp.neighbors(adata_hvg, use_rep="X_pca", key_added="neighbors_raw")
-        sc.tl.umap(adata_hvg, neighbors_key="neighbors_raw")
-        adata_hvg.obsm["X_umap_raw"] = adata_hvg.obsm["X_umap"].copy()
+        # Pre-Harmony (raw PCA) neighbors + UMAP — skipped when the sidebar
+        # "Skip the pre-Harmony UMAP" box is checked; only the Harmony UMAP
+        # is needed downstream, so this pass is purely the Before/After view.
+        if not skip_raw_umap:
+            sc.pp.neighbors(adata_hvg, use_rep="X_pca", key_added="neighbors_raw")
+            sc.tl.umap(adata_hvg, neighbors_key="neighbors_raw")
+            adata_hvg.obsm["X_umap_raw"] = adata_hvg.obsm["X_umap"].copy()
 
         ho = hm.run_harmony(
             data_mat=np.asarray(adata_hvg.obsm["X_pca"]),
@@ -1308,14 +1319,22 @@ tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
 with tab1:
     st.subheader("UMAPs colored by condition or CD45 status")
     color_by = st.selectbox("Color by", ["condition"] + (["cd45_status"] if gated else []))
-    c1, c2 = st.columns(2)
-    df_r, df_h = umap_df("X_umap_raw"), umap_df("X_umap_harmony")
-    c1.plotly_chart(px.scatter(df_r, x="UMAP1", y="UMAP2", color=color_by, opacity=0.6,
-                               title="Uncorrected (raw PCA)"), use_container_width=True,
-                    key="tab1_umap_raw")
-    c2.plotly_chart(px.scatter(df_h, x="UMAP1", y="UMAP2", color=color_by, opacity=0.6,
-                               title="Harmony integrated"), use_container_width=True,
-                    key="tab1_umap_harmony")
+    df_h = umap_df("X_umap_harmony")
+    if "X_umap_raw" in adata.obsm:
+        c1, c2 = st.columns(2)
+        df_r = umap_df("X_umap_raw")
+        c1.plotly_chart(px.scatter(df_r, x="UMAP1", y="UMAP2", color=color_by, opacity=0.6,
+                                   title="Uncorrected (raw PCA)"), use_container_width=True,
+                        key="tab1_umap_raw")
+        c2.plotly_chart(px.scatter(df_h, x="UMAP1", y="UMAP2", color=color_by, opacity=0.6,
+                                   title="Harmony integrated"), use_container_width=True,
+                        key="tab1_umap_harmony")
+    else:
+        st.plotly_chart(px.scatter(df_h, x="UMAP1", y="UMAP2", color=color_by, opacity=0.6,
+                                   title="Harmony integrated"), use_container_width=True,
+                        key="tab1_umap_harmony")
+        st.caption("Uncorrected UMAP skipped for speed — uncheck "
+                   "'Skip the pre-Harmony UMAP' in the sidebar and re-run to see it.")
     st.caption(f"Showing {len(sel):,} of {len(keep):,} cells in this compartment "
                f"(downsampled past {MAX_PLOT_POINTS:,}).")
 
@@ -1349,17 +1368,27 @@ with tab3:
         if g != gquery.strip():
             st.caption(f"Matched gene: **{g}**")
         gexpr = get_logexpr(adata_full, g)[sel]
-        e1, e2 = st.columns(2)
-        df_r, df_h = umap_df("X_umap_raw"), umap_df("X_umap_harmony")
-        df_r[g], df_h[g] = gexpr, gexpr
-        e1.plotly_chart(px.scatter(df_r, x="UMAP1", y="UMAP2", color=g,
-                                   color_continuous_scale="Viridis", opacity=0.7,
-                                   title=f"{g} — uncorrected"), use_container_width=True,
-                        key="tab3_gene_raw")
-        e2.plotly_chart(px.scatter(df_h, x="UMAP1", y="UMAP2", color=g,
-                                   color_continuous_scale="Viridis", opacity=0.7,
-                                   title=f"{g} — Harmony"), use_container_width=True,
-                        key="tab3_gene_harmony")
+        df_h = umap_df("X_umap_harmony")
+        df_h[g] = gexpr
+        if "X_umap_raw" in adata.obsm:
+            e1, e2 = st.columns(2)
+            df_r = umap_df("X_umap_raw")
+            df_r[g] = gexpr
+            e1.plotly_chart(px.scatter(df_r, x="UMAP1", y="UMAP2", color=g,
+                                       color_continuous_scale="Viridis", opacity=0.7,
+                                       title=f"{g} — uncorrected"), use_container_width=True,
+                            key="tab3_gene_raw")
+            e2.plotly_chart(px.scatter(df_h, x="UMAP1", y="UMAP2", color=g,
+                                       color_continuous_scale="Viridis", opacity=0.7,
+                                       title=f"{g} — Harmony"), use_container_width=True,
+                            key="tab3_gene_harmony")
+        else:
+            st.plotly_chart(px.scatter(df_h, x="UMAP1", y="UMAP2", color=g,
+                                       color_continuous_scale="Viridis", opacity=0.7,
+                                       title=f"{g} — Harmony"), use_container_width=True,
+                            key="tab3_gene_harmony")
+            st.caption("Uncorrected UMAP skipped for speed — uncheck "
+                       "'Skip the pre-Harmony UMAP' in the sidebar and re-run to see it.")
         gv = pd.DataFrame({"condition": adata_full.obs["condition"].to_numpy()[sel],
                            "log1p expression": gexpr})
         st.plotly_chart(px.violin(gv, x="condition", y="log1p expression", color="condition",
