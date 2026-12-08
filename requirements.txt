@@ -18,7 +18,13 @@ google-crc32c==1.9.0
 greenlet==3.5.6
 h11==0.16.0
 h5py==3.16.0
-harmonypy==2.1.0
+# harmonypy 0.0.10, NOT 2.x: PyPI ships no Windows wheel for 2.x and its
+# C++ (harmony.cpp) does not compile under MSVC - 37 errors, so pip aborts
+# the whole requirements install and the bundle comes out empty (v0.1.0-0.1.5).
+# 0.0.10 is pure Python with the same run_harmony()/Z_corr API the app uses
+# (verified Dec 8, 2026: same call, reproducible, app transposes Z_corr).
+# Trade-off: integration runs slower than the C++ 2.x build.
+harmonypy==0.0.10
 idna==3.20
 igraph==1.0.0
 interface_meta==2.0.1
