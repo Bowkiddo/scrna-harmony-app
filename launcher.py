@@ -100,8 +100,17 @@ def main():
 
     # Hand control to Streamlit's own CLI entry point (the supported
     # programmatic way to run a script: `streamlit run app.py`).
+    #
+    # --global.developmentMode false is REQUIRED in the frozen app:
+    # Streamlit defaults developmentMode to True when its files are not in
+    # site-packages (in the .exe they live in PyInstaller's temp dir), and
+    # in development mode it refuses --server.port outright (v0.1.7 crash:
+    # "server.port does not work when global.developmentMode is true").
+    # Forcing it off here was verified end to end: without the flag the
+    # server dies with that RuntimeError, with it the server starts.
     sys.argv = [
         "streamlit", "run", str(app),
+        "--global.developmentMode", "false",
         "--server.port", str(port),
         "--server.address", "127.0.0.1",
         "--server.headless", "true",
