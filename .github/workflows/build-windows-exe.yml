@@ -46,13 +46,33 @@ jobs:
           pip install pyinstaller
 
       - name: Build the .exe (PyInstaller, onedir)
-        run: pyinstaller app.spec
+        # Run PyInstaller as a module so the builder is the SAME interpreter
+        # pip just installed the packages into. A bare `pyinstaller` can
+        # resolve to a different Python on the runner (which has no
+        # streamlit etc.), and PyInstaller then silently builds a tiny
+        # broken bundle: collect_all() returns empty lists for missing
+        # packages and missing hidden imports only log errors, so the build
+        # "succeeds" and the .exe crashes at launch with
+        # "No module named 'streamlit'" (seen on v0.1.2, Dec 8, 2026).
+        run: python -m PyInstaller app.spec
 
       - name: Zip the app folder
         shell: powershell
         run: |
           Compress-Archive -Path dist\scRNA-Seq-Harmony-App `
             -DestinationPath scRNA-Seq-Harmony-App-windows.zip
+
+      - name: Verify the bundle is complete
+        shell: powershell
+        run: |
+          # A real bundle is several hundred MB. If collection silently
+          # failed (see above), the zip is ~30 MB — fail loudly instead
+          # of shipping a broken .exe.
+          $zip = Get-Item scRNA-Seq-Harmony-App-windows.zip
+          if ($zip.Length -lt 100MB) {
+            throw "Bundle too small: $($zip.Length) bytes. Dependencies were not collected — check the PyInstaller log for 'not a package' warnings."
+          }
+          Write-Host "Bundle OK: $($zip.Length) bytes"
 
       - name: Upload build artifact (every push)
         uses: actions/upload-artifact@v4
